@@ -24,3 +24,10 @@ _Upcoming_
 - Render supplies `PORT`. Configure the HTTP health check at `/healthz` after deploying this version. The server will only start listening after MongoDB connects and GraphQL initializes.
 - Production does not seed records or create collections/indexes on startup. Provision the required collections and confirm the users’ unique username index separately with the database owner. Runtime credentials should only be allowed to operate on the intended app collections.
 - To reset and reseed local development data, run development mode with `RESEED_DB=true` and a disposable local database. Production and tests ignore this flag.
+
+### Production access policy
+
+Production currently exposes video browsing and rankings only. There is no
+authenticated server-side session in this version, so account operations,
+uploads, and voting are unavailable in production. The development/test
+schema retains local workflows, but no schema returns a password value.

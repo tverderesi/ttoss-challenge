@@ -1,6 +1,6 @@
 import { Environment, Network, RecordSource, Store, FetchFunction } from "relay-runtime";
 
-const HTTP_ENDPOINT = import.meta.env.VITE_HTTP_ENDPOINT as string;
+export const HTTP_ENDPOINT = import.meta.env.VITE_HTTP_ENDPOINT as string;
 
 const fetchFn: FetchFunction = async (request, variables) => {
   const resp = await fetch(HTTP_ENDPOINT, {
