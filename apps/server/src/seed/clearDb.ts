@@ -6,7 +6,7 @@ export const clearDb = async (mongoUri: string): Promise<void> => {
     if (!mongoUri) {
       throw new Error("clearDb: MONGO_URI must be defined");
     }
-    mongoose.connection.dropDatabase();
+    await mongoose.connection.dropDatabase();
 
     console.log("Database Service:", "Database cleared.");
   } catch (error) {
