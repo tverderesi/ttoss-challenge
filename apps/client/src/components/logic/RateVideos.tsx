@@ -17,7 +17,7 @@ export function RateVideos({ canVote }: { canVote: boolean }) {
   const canVoteOnPair = canVote && videos.length === 2;
 
   return (
-    <div className="gap-8 flex-col flex pt-20 min-h-screen w-full">
+    <div className="gap-8 flex-col flex min-h-screen w-full">
       <div className="flex md:flex-row flex-col justify-between items-center gap-y-4 w-full">
         <h1 className="text-4xl font-semibold text-secondary">{canVote ? "Rate Videos" : "Browse Videos"}</h1>
         {canVoteOnPair && (

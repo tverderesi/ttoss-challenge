@@ -21,17 +21,17 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen">
       <Navbar />
-      <div className="flex flex-col items-center justify-start gap-4 relative pt-0 px-8 ">
+      <div className="flex flex-col items-center justify-start gap-4 relative pt-20 px-8 ">
         <main className="flex flex-col items-center justify-start gap-16 w-full">
-          <Suspense fallback={<RateVideosSkeleton />}>
-            <RateVideos canVote={canWrite} />
-          </Suspense>
           {videoAccess === "read-only" && (
             <p role="status" className="w-full rounded-md border p-4">Video Battle is read-only. You can browse videos and rankings; voting and uploads are paused.</p>
           )}
           {videoAccess === "unavailable" && (
             <p role="status" className="w-full rounded-md border p-4">Voting and uploads are unavailable while the video service cannot confirm access.</p>
           )}
+          <Suspense fallback={<RateVideosSkeleton />}>
+            <RateVideos canVote={canWrite} />
+          </Suspense>
           {canWrite && (
             <NewVideoForm loadRankingVideosQuery={loadRankingVideosQuery} disposeRankingVideosQuery={disposeRankingVideosQuery} />
           )}

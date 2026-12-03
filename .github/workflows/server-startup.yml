@@ -62,4 +62,11 @@ jobs:
         run: node scripts/verify-production-start.cjs
       - name: Build and validate Relay client
         working-directory: apps/client
+        env:
+          VITE_HTTP_ENDPOINT: http://127.0.0.1:19201/graphql
         run: npm run build
+      - name: Verify read-only controls and the rankings in Chrome
+        working-directory: apps/server
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ttoss-ui-check" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.65.0
+          node scripts/verify-read-only-ui.cjs "$RUNNER_TEMP/ttoss-ui-check/node_modules/playwright-core"
