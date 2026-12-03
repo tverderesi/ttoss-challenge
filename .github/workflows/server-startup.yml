@@ -1,0 +1,61 @@
+name: Server startup and build
+
+on:
+  pull_request:
+    paths:
+      - "apps/server/**"
+      - "package-lock.json"
+      - "package.json"
+      - ".node-version"
+      - ".github/workflows/server-startup.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server-startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4 # 8.0
+        env:
+          MONGO_INITDB_ROOT_USERNAME: fixture-root
+          MONGO_INITDB_ROOT_PASSWORD: fixture-root-password
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - name: Check startup order and production safeguards
+        working-directory: apps/server
+        run: npm exec -- tsx --test scripts/verify-startup.ts
+      - name: Build the Render server
+        working-directory: apps/server
+        run: npm run build
+      - name: Check the compiled production process fails closed without database credentials
+        working-directory: apps/server
+        shell: bash
+        run: |
+          set +e
+          actual="$(timeout 15s env -u MONGO_URI PORT=10000 npm start 2>&1)"
+          status=$?
+          set -e
+          test "$status" -eq 1
+          grep -Fx "MONGO_URI is required." <<< "$actual"
+          ! grep -F "Server is ready" <<< "$actual"
+      - name: Start the compiled server against a collection-scoped MongoDB fixture
+        working-directory: apps/server
+        run: node scripts/verify-production-start.cjs
