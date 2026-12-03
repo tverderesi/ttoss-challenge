@@ -32,9 +32,6 @@ type User implements Node {
   """The role of the user."""
   role: String!
 
-  """The password of the user."""
-  password: String!
-
   """The date when the user was created."""
   createdAt: String!
 

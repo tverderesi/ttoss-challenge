@@ -41,7 +41,7 @@ jobs:
       - run: npm ci
       - name: Check startup order and production safeguards
         working-directory: apps/server
-        run: npm exec -- tsx --test scripts/verify-startup.ts
+        run: npm exec -- tsx --test scripts/verify-startup.ts scripts/verify-public-graphql.ts
       - name: Build the Render server
         working-directory: apps/server
         run: npm run build

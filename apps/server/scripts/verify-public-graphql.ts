@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isObjectType, validateSchema } from "graphql";
+import { serverSchemaFor } from "../src/graphql/schema/publicVideoSchema";
+
+test("production and unknown modes expose only the four public video reads", () => {
+  for (const mode of ["production", undefined, "unknown"]) {
+    const schema = serverSchemaFor(mode);
+    assert.deepEqual(validateSchema(schema), []);
+    assert.deepEqual(Object.keys(schema.getQueryType()!.getFields()).sort(), ["twoRandomVideos", "video", "videoCount", "videos"]);
+    assert.equal(schema.getMutationType(), undefined);
+    assert.equal(schema.getType("User"), undefined);
+  }
+});
+
+test("the development/test schema keeps app operations but cannot serialize passwords", () => {
+  for (const mode of ["development", "test"]) {
+    const schema = serverSchemaFor(mode);
+    assert.deepEqual(validateSchema(schema), []);
+    assert.ok(schema.getMutationType());
+    const user = schema.getType("User");
+    assert.ok(isObjectType(user));
+    assert.equal(user.getFields().password, undefined);
+  }
+});
