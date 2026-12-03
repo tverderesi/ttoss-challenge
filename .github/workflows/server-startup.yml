@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps/server/**"
+      - "apps/client/**"
       - "package-lock.json"
       - "package.json"
       - ".node-version"
@@ -59,3 +60,6 @@ jobs:
       - name: Start the compiled server against a collection-scoped MongoDB fixture
         working-directory: apps/server
         run: node scripts/verify-production-start.cjs
+      - name: Build and validate Relay client
+        working-directory: apps/client
+        run: npm run build

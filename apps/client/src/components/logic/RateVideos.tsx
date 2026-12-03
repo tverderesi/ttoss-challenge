@@ -7,17 +7,20 @@ import { VideosRandomQuery } from "@/graphql/queries/__generated__/VideosRandomQ
 import { useContext } from "react";
 import { rateVideosMutation } from "@/graphql/mutations/Videos";
 
-export function RateVideos() {
+export function RateVideos({ canVote }: { canVote: boolean }) {
   const { twoRandomVideos } = useLazyLoadQuery<VideosRandomQuery>(twoRandomVideosQuery, {}, { fetchPolicy: "network-only" });
   const [_, loadRandomVideosQuery] = useQueryLoader(twoRandomVideosQuery);
   const [__, loadRankedQuery] = useQueryLoader(videosQuery);
   const { pagination, dispatch } = useContext(AppContext);
   const [commit] = useMutation(rateVideosMutation);
+  const videos = [twoRandomVideos?.videoA, twoRandomVideos?.videoB].filter((video) => video != null);
+  const canVoteOnPair = canVote && videos.length === 2;
 
   return (
     <div className="gap-8 flex-col flex pt-20 min-h-screen w-full">
       <div className="flex md:flex-row flex-col justify-between items-center gap-y-4 w-full">
-        <h1 className="text-4xl font-semibold text-secondary">Rate Videos</h1>
+        <h1 className="text-4xl font-semibold text-secondary">{canVote ? "Rate Videos" : "Browse Videos"}</h1>
+        {canVoteOnPair && (
         <Button
           variant="secondary"
           className="font-semibold shadow ml-0"
@@ -40,22 +43,21 @@ export function RateVideos() {
         >
           😑 It's a draw.
         </Button>
+        )}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 w-full min-h-[75vh]  justify-items-center gap-8">
-        <VideoCard
-          video={twoRandomVideos?.videoA}
-          commit={commit}
-          videoData={twoRandomVideos}
-          loadQuery={loadRandomVideosQuery}
-          loadRankedQuery={loadRankedQuery}
-        />
-        <VideoCard
-          video={twoRandomVideos?.videoB}
-          commit={commit}
-          videoData={twoRandomVideos}
-          loadQuery={loadRandomVideosQuery}
-          loadRankedQuery={loadRankedQuery}
-        />
+        {videos.length === 0 && <p className="text-secondary">No videos are available yet.</p>}
+        {videos.map((video, position) => (
+          <VideoCard
+            key={video?.id ?? position}
+            video={video}
+            canVote={canVoteOnPair}
+            commit={commit}
+            videoData={twoRandomVideos}
+            loadQuery={loadRandomVideosQuery}
+            loadRankedQuery={loadRankedQuery}
+          />
+        ))}
       </div>
     </div>
   );
