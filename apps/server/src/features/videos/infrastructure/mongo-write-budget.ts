@@ -13,11 +13,17 @@ type BudgetCollection = {
 // Requires the default unique _id index and a TTL index on expiresAt.
 // Reserve one slot using a single conditional write; no read/modify/write race.
 export function mongoWriteBudget(collection: BudgetCollection): ConsumeBudget {
-  return async ({ actorKey, action, windowStart, windowEnd, limit }) => {
-    const id = createHash("sha256").update(JSON.stringify([actorKey, action, windowStart])).digest("hex");
+  return async (request) => {
+    const { action, windowStart, windowEnd, limit } = request;
+    // Keep actor identities and the shared counter in separate key spaces.
+    const key = request.scope === "aggregate"
+      ? ["aggregate", action, windowStart]
+      : [request.actorKey, action, windowStart];
+    const id = createHash("sha256").update(JSON.stringify(key)).digest("hex");
+    const counterId = request.scope === "aggregate" ? `global:${id}` : id;
     try {
       const result = await collection.updateOne(
-        { _id: id, count: { $lt: limit } },
+        { _id: counterId, count: { $lt: limit } },
         { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowEnd) } },
         { upsert: true },
       );
@@ -27,7 +33,7 @@ export function mongoWriteBudget(collection: BudgetCollection): ConsumeBudget {
       if (typeof error !== "object" || error === null || !("code" in error) || error.code !== 11000) throw error;
       try {
         const retry = await collection.updateOne(
-          { _id: id, count: { $lt: limit } },
+          { _id: counterId, count: { $lt: limit } },
           { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowEnd) } },
           { upsert: true },
         );
