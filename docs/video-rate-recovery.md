@@ -17,4 +17,10 @@
 
 The public GraphQL endpoint exposes only `videos` and `videoCount` in this stage. Example: `{ videos(first: 10, sort: { field: "rating", order: "desc" }) { edges { node { id title rating url } } } }`. Existing Relay artifacts keep the compatibility input type names. Non-ranking sort/filter options are not supported by the browse-only schema. URL fields are nullable; legacy rows with unrecognized URLs are still visible but have no outbound link. Public write operations remain unavailable even though the legacy development SDL still contains them.
 
-The verifier uses YouTube Data API `videos.list` with a restricted server-side API key. The key, production quota wiring, idempotency, deployment, and live smoke test are not part of this draft.
+The verifier uses YouTube Data API `videos.list` with a restricted server-side API key. The key, production quota wiring, trusted actor-key issuance, deployment, and live smoke test are not part of this draft.
+
+The staged ballot adapter deduplicates by trusted actor key and unordered video pair, regardless of outcome. It commits the receipt and both rating changes in one transaction. Pre-create the dedicated ballot collection on the same replica set and provision a TTL index on its receipt expiry. The caller must issue a stable key and expiry for the voting window, reject expired keys, and apply the shared vote budget before reaching the adapter. The receipt outlives the window briefly to cover in-flight retries. The adapter is deliberately not mounted on the public schema.
+
+## Verify locally
+
+Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite starts a disposable MongoDB replica set and tests concurrent and reversed retries, independent votes, expiry, and rollback after an actual rating write failure. It never reads `MONGO_URI`. If the test downloader selects an incompatible Linux build, set `MONGOMS_SYSTEM_BINARY` to a verified MongoDB 7.0.14 binary for your distribution.
