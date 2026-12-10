@@ -21,6 +21,12 @@ The verifier uses YouTube Data API `videos.list` with a restricted server-side A
 
 The staged ballot adapter deduplicates by trusted actor key and unordered video pair, regardless of outcome. It commits the receipt and both rating changes in one transaction. Pre-create the dedicated ballot collection on the same replica set and provision a TTL index on its receipt expiry. The caller must issue a stable key and expiry for the voting window, reject expired keys, and apply the shared vote budget before reaching the adapter. The receipt outlives the window briefly to cover in-flight retries. The adapter is deliberately not mounted on the public schema.
 
+## Anonymous actor staging
+
+The transport must establish the client address before it calls the staged actor issuer. Missing or malformed identity fails closed. Do not mount this behind a proxy until its trusted ingress and forwarding behavior are verified with synthetic traffic. The issuer never reads request headers, and the keys must not be returned to the client or logged.
+
+The issuer normalizes equivalent IP spellings and derives a keyed identifier that expires at the next UTC midnight. Replicas share a deployment-specific random secret of at least 32 bytes; coordinated rotation must preserve continuity for the current window. Quotas and ballot receipts use the derived key, not the raw address. Devices sharing an address share an allowance; a changed address changes the key. This is an abuse-control signal, not an identity or proof that a person voted only once. The window resets by design. Nothing in this slice enables production writes.
+
 ## Verify locally
 
 Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite starts a disposable MongoDB replica set and tests concurrent and reversed retries, independent votes, expiry, and rollback after an actual rating write failure. It never reads `MONGO_URI`. If the test downloader selects an incompatible Linux build, set `MONGOMS_SYSTEM_BINARY` to a verified MongoDB 7.0.14 binary for your distribution.
