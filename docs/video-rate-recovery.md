@@ -21,6 +21,12 @@ The verifier uses YouTube Data API `videos.list` with a restricted server-side A
 
 The staged ballot adapter deduplicates by trusted actor key and unordered video pair, regardless of outcome. It commits the receipt and both rating changes in one transaction. Pre-create the dedicated ballot collection on the same replica set and provision a TTL index on its receipt expiry. The caller must issue a stable key and expiry for the voting window, reject expired keys, and apply the shared vote budget before reaching the adapter. The receipt outlives the window briefly to cover in-flight retries. The adapter is deliberately not mounted on the public schema.
 
+## Canonical submission staging
+
+The unmounted submission flow checks actor expiry and both quotas before calling YouTube. Only after verification does it insert a row with the case-sensitive canonical ID, generated watch/embed URLs, a bounded title, and a fresh rating of 1000. A retry cannot edit the title or reset the rating. Only a match or collision on that exact canonical ID means “already submitted”; other storage errors fail closed. The write is an insert-only upsert using a named index hint, so a missing index stops writes even after startup. The Mongo adapter checks for a full, unique, simple-collation `video_youtube_id_unique` index on `youtubeId` before accepting calls; it never provisions the index.
+
+Existing records predate that field. Keep writes off until a read-only inventory reports distinct canonical IDs, conflicting aliases, and URLs that cannot be verified. Decide what to preserve for conflicts (including ratings and referenced IDs) before any backed-up, explicitly scoped migration. Do not silently pick, merge, delete, or overwrite a legacy row. Verify complete coverage and the unique index separately before launching submissions, and do not run competing legacy writers. Check index metadata with collection-scoped access; provisioning is not part of the runtime credential. No live inventory, migration, or index creation occurred here.
+
 ## Anonymous actor staging
 
 The transport must establish the client address before it calls the staged actor issuer. Missing or malformed identity fails closed. Do not mount this behind a proxy until its trusted ingress and forwarding behavior are verified with synthetic traffic. The issuer never reads request headers, and the keys must not be returned to the client or logged.
@@ -29,4 +35,4 @@ The issuer normalizes equivalent IP spellings and derives a keyed identifier tha
 
 ## Verify locally
 
-Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite starts a disposable MongoDB replica set and tests concurrent and reversed retries, independent votes, expiry, and rollback after an actual rating write failure. It never reads `MONGO_URI`. If the test downloader selects an incompatible Linux build, set `MONGOMS_SYSTEM_BINARY` to a verified MongoDB 7.0.14 binary for your distribution.
+Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite starts a disposable MongoDB replica set and tests concurrent and reversed retries, independent votes, expiry, and rollback after an actual rating write failure. The submission suite uses its own disposable MongoDB and covers equivalent URLs, concurrent duplicates, case sensitivity, missing/partial indexes and unrelated unique failures. Neither suite reads `MONGO_URI`. If the test downloader selects an incompatible Linux build, set `MONGOMS_SYSTEM_BINARY` to a verified MongoDB 7.0.14 binary for your distribution.
