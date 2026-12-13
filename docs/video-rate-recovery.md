@@ -38,3 +38,7 @@ The issuer normalizes equivalent IP spellings and derives a keyed identifier tha
 ## Verify locally
 
 Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite starts a disposable MongoDB replica set and tests concurrent and reversed retries, independent votes, expiry, and rollback after an actual rating write failure. The submission suite uses its own disposable MongoDB and covers equivalent URLs, concurrent duplicates, case sensitivity, missing/partial indexes and unrelated unique failures. Neither suite reads `MONGO_URI`. If the test downloader selects an incompatible Linux build, set `MONGOMS_SYSTEM_BINARY` to a verified MongoDB 7.0.14 binary for your distribution.
+
+### Bounded legacy inventory (staged, not mounted)
+
+For a separately authorized, quiescent `videos` collection, the Mongo reader projects only `_id`, `url`, `src`, `youtubeId` and `rating`, ordered by the immutable Mongo identifier. It uses at most 1,001 rows (1,000 plus an overflow sentinel) and a five-second server processing budget. A row-limit hit, unsupported identifier or read failure returns an explicitly incomplete result without a partial duplicate report. Completion means this bounded scan exhausted the cursor, not a point-in-time snapshot or migration approval. No connection opening, writes, indexes or production credentials are part of the reader. Treat any future live rollout, duplicate resolution and trusted ingress verification as separate gates.
