@@ -53,6 +53,9 @@ async function run() {
     }
     assert.equal(ready?.status, 200, "The compiled server must become ready with the scoped account");
     assert.deepEqual(await ready.json(), { status: "ready" });
+    const capability = await fetch(base + "/capabilities", { signal: AbortSignal.timeout(5000) });
+    assert.equal(capability.status, 200);
+    assert.deepEqual(await capability.json(), { videoWritesEnabled: false });
     const response = await fetch(base + "/graphql", {
       method: "POST",
       headers: { "content-type": "application/json" },
