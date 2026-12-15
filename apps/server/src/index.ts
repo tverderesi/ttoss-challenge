@@ -7,37 +7,52 @@ import bodyParser from "body-parser";
 import { clearDb } from "@/seed/clearDb";
 import { seedAll } from "./seed";
 import { bindGraphQLServer } from "./graphql";
+import { bootServer, readStartupConfig, StartupConfigError } from "./startup";
 
-setEnv();
-const EXPRESS_PORT = process.env.EXPRESS_PORT;
+async function start() {
+  setEnv();
+  const config = readStartupConfig(process.env);
+  const app = express();
+  let databaseReady = () => false;
 
-const app = express();
-app.use(bodyParser.json());
-app.use(cookieParser());
+  app.use(bodyParser.json());
+  app.use(cookieParser());
+  applyCors(app, config.mode);
 
-applyCors(app, process.env.NODE_ENV);
+  app.get("/", (_req, res) => {
+    res.send("Hello World");
+  });
 
-app.get("/", (req, res) => {
-  res.send("Hello World");
-});
+  app.get("/healthz", (_req, res) => {
+    const ready = databaseReady();
+    res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "unavailable" });
+  });
 
-app.listen(EXPRESS_PORT, () => {
-  console.log("Server is running on port", EXPRESS_PORT);
-});
+  await bootServer(config, {
+    async connect(uri, options) {
+      const db = await connectDb(uri, options);
+      databaseReady = () => db.connection.readyState === 1;
+    },
+    async reseed(uri) {
+      await clearDb(uri);
+      await seedAll();
+    },
+    bindGraphQL: () => bindGraphQLServer(app),
+    listen: (port) => new Promise<void>((resolve, reject) => {
+      const server = app.listen(port, "0.0.0.0", resolve);
+      server.once("error", reject);
+    }),
+  });
 
-(async () => {
-  await connectDb();
-  if (process.env.NODE_ENV !== "production" && process.env.RESEED_DB === "true") {
-    console.log(`Server is running on ${process.env.NODE_ENV} mode with RESEED_DB set to ${process.env.RESEED_DB}.`);
-    console.log("If you wish to not reseed on every run, set this parameter to false.");
-    console.log("Clearing database...");
-    await clearDb(process.env.MONGO_URI);
+  console.log("Server is ready on port", config.port);
+}
+
+void start().catch((error: unknown) => {
+  if (error instanceof StartupConfigError) {
+    console.error(error.message);
+  } else {
+    // A driver or framework error can embed credentials. Never print it here.
+    console.error("Server startup failed; check the database connection and server configuration.");
   }
-  await seedAll();
-  await bindGraphQLServer(app);
-})();
-
-process.on("SIGINT", () => {
-  console.log("Gracefully shutting down...");
-  process.exit(0);
+  process.exit(1);
 });
