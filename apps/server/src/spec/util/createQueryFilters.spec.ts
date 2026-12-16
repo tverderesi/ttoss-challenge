@@ -4,7 +4,7 @@ describe("createQueryFilters", () => {
   it("should create query filters correctly", () => {
     const filters = {
       name: "John",
-      age: 25,
+      age: "25",
       isActive: true,
     };
 
@@ -24,7 +24,7 @@ describe("createQueryFilters", () => {
       isActive: true,
     };
 
-    const queryFilters = createQueryFilters(filters, fieldTypes, gteLte);
+    const queryFilters = createQueryFilters(fieldTypes, filters, gteLte);
 
     expect(queryFilters).toEqual(expectedQueryFilters);
   });
