@@ -1,5 +1,6 @@
 import { MongoClient, ObjectId, type Collection, type Document } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { planCanonicalIdBackfill } from "@/features/videos/application/plan-canonical-id-backfill";
 import { readLegacyVideoInventory } from "@/features/videos/infrastructure/mongo-legacy-inventory";
 
 describe("bounded legacy inventory against disposable MongoDB", () => {
@@ -49,6 +50,12 @@ describe("bounded legacy inventory against disposable MongoDB", () => {
         },
       });
       expect(JSON.stringify(result)).not.toMatch(/not-in-report|do not project/);
+      const plan = planCanonicalIdBackfill(result);
+      expect(plan).toMatchObject({
+        status: "manual-review",
+        reviews: [{ reference: a.toHexString(), rating: 920 }, { reference: b.toHexString(), rating: 1250 }],
+      });
+      expect(plan).not.toHaveProperty("candidates");
     } finally {
       client?.off("commandStarted", capture);
     }

@@ -1,18 +1,14 @@
 import { ObjectId, type Collection } from "mongodb";
-import { inventoryLegacyVideos } from "../application/inventory-legacy-videos";
+import { inventoryLegacyVideos, type LegacyInventoryResult } from "../application/inventory-legacy-videos";
 
 const maxRows = 1_000;
-type InventoryReport = ReturnType<typeof inventoryLegacyVideos>;
-type InventoryResult =
-  | { status: "complete"; report: InventoryReport }
-  | { status: "incomplete"; reason: "row-limit" | "unsupported-reference" | "read-failed" };
 
 // This adapter never opens a connection or selects a database. Only a
 // separately authorized, quiescent videos collection may be supplied.
 export async function readLegacyVideoInventory(
   videos: Pick<Collection, "collectionName" | "find">,
   rowLimit = maxRows,
-): Promise<InventoryResult> {
+): Promise<LegacyInventoryResult> {
   if (videos.collectionName !== "videos") throw new TypeError("Expected the videos collection");
   if (!Number.isInteger(rowLimit) || rowLimit < 1 || rowLimit > maxRows) {
     throw new RangeError("Invalid inventory row limit");

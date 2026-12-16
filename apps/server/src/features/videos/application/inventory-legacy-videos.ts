@@ -84,3 +84,7 @@ export function inventoryLegacyVideos(records: readonly LegacyVideo[]) {
     }),
   };
 }
+
+export type LegacyInventoryResult =
+  | { status: "complete"; report: ReturnType<typeof inventoryLegacyVideos> }
+  | { status: "incomplete"; reason: "row-limit" | "unsupported-reference" | "read-failed" };

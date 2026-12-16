@@ -42,3 +42,12 @@ Run `npm test -w apps/server -- --runInBand video-recovery`. The ballot suite st
 ### Bounded legacy inventory (staged, not mounted)
 
 For a separately authorized, quiescent `videos` collection, the Mongo reader projects only `_id`, `url`, `src`, `youtubeId` and `rating`, ordered by the immutable Mongo identifier. It uses at most 1,001 rows (1,000 plus an overflow sentinel) and a five-second server processing budget. A row-limit hit, unsupported identifier or read failure returns an explicitly incomplete result without a partial duplicate report. Completion means this bounded scan exhausted the cursor, not a point-in-time snapshot or migration approval. No connection opening, writes, indexes or production credentials are part of the reader. Treat any future live rollout, duplicate resolution and trusted ingress verification as separate gates.
+
+The backfill preview accepts the bounded inventory result, never a database
+connection. An incomplete scan produces no candidates. A duplicate or invalid
+row blocks the whole preview and returns the review set without choosing a
+winner. A clean scan proposes only missing canonical IDs for existing
+references; it never edits ratings, replaces records, or creates an index.
+An empty catalog yields zero candidates, not permission to switch databases.
+If a fresh catalog is ever preferred, prepare it separately and keep the old
+catalog intact until its retention and the cutover are explicitly decided.
