@@ -35,7 +35,11 @@ export function VideoRanking({
           <TableBody>
             {videoNodes?.map((video) => (
               <TableRow key={video?.id}>
-                <TableCell className="py-4">{video?.title}</TableCell>
+                <TableCell className="py-4">
+                  {video?.url ? (
+                    <a className="underline" href={video.url} target="_blank" rel="noreferrer">{video.title}</a>
+                  ) : video?.title}
+                </TableCell>
                 <TableCell className="py-4">{video?.rating}</TableCell>
               </TableRow>
             ))}

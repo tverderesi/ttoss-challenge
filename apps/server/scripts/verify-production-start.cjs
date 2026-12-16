@@ -6,10 +6,12 @@ const { MongoClient } = require("mongodb");
 
 // These are synthetic local-only fixture credentials, not application secrets.
 assert.equal(process.env.GITHUB_ACTIONS, "true", "Only run this fixture in its isolated CI job");
-const root = new MongoClient("mongodb://fixture-root:fixture-root-password@127.0.0.1:27017/admin", {
+const mongoPort = process.env.FIXTURE_MONGO_PORT ?? "27017";
+assert.match(mongoPort, /^\d{1,5}$/);
+const root = new MongoClient(`mongodb://fixture-root:fixture-root-password@127.0.0.1:${mongoPort}/admin`, {
   serverSelectionTimeoutMS: 10000,
 });
-const fixtureUri = "mongodb://fixture-app:fixture-app-password@127.0.0.1:27017/test?authSource=admin";
+const fixtureUri = `mongodb://fixture-app:fixture-app-password@127.0.0.1:${mongoPort}/test?authSource=admin`;
 const port = "19201";
 const base = "http://127.0.0.1:" + port;
 
@@ -19,15 +21,10 @@ async function run() {
     await root.connect();
     const admin = root.db("admin");
     const db = root.db("test");
-    await db.createCollection("users");
     await db.createCollection("videos");
-    await db.collection("users").createIndex({ username: 1 }, { unique: true });
     await admin.command({
       createRole: "fixture-app-collections",
-      privileges: ["users", "videos"].map(collection => ({
-        resource: { db: "test", collection },
-        actions: ["find", "insert", "update", "remove"],
-      })),
+      privileges: [{ resource: { db: "test", collection: "videos" }, actions: ["find"] }],
       roles: [],
     });
     await admin.command({
@@ -61,9 +58,17 @@ async function run() {
     });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { data: { videoCount: 0 } });
-    assert.equal(await db.collection("users").countDocuments(), 0);
+    const denied = await fetch(base + "/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "mutation { __typename }" }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const result = await denied.json();
+    assert.ok(result.errors?.some(({ message }) => message.includes("not configured to execute mutation operation")));
+    assert.deepEqual((await db.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name), ["videos"]);
     assert.equal(await db.collection("videos").countDocuments(), 0);
-    console.log("Compiled production startup, readiness, video reads, and absence of seeding verified with collection-only rules.");
+    console.log("Compiled production startup and video reads work with a find-only account; mutations, seeding, and collection creation stay off.");
   } finally {
     if (child && child.exitCode === null && !child.signalCode) {
       const exited = once(child, "exit");

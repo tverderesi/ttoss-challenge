@@ -1,11 +1,8 @@
 import { Navbar } from "./components/ui/navbar";
 import { useQueryLoader } from "react-relay";
-import { RateVideos } from "@/components/logic/RateVideos";
 import { Suspense, useContext, useEffect } from "react";
 import { VideoRanking } from "@/components/logic/Ranking";
 import { videosQuery } from "@/graphql/queries/Videos";
-import { NewVideoForm } from "@/components/logic/NewVideoForm";
-import { RateVideosSkeleton } from "@/components/ui/rate-videos-skeleton";
 import { AppContext } from "./context/AppContext";
 import { RankingSkeleton } from "./components/ui/ranking-skeleton";
 
@@ -20,16 +17,17 @@ const App: React.FC = () => {
       <Navbar />
       <div className="flex flex-col items-center justify-start gap-4 relative pt-0 px-8 ">
         <main className="flex flex-col items-center justify-start gap-16 w-full">
-          <Suspense fallback={<RateVideosSkeleton />}>
-            <RateVideos />
-          </Suspense>
-          <NewVideoForm loadRankingVideosQuery={loadRankingVideosQuery} disposeRankingVideosQuery={disposeRankingVideosQuery} />
+          <p className="pt-24 w-full text-center" role="status">
+            Browse the rankings. Submissions and voting are temporarily paused.
+          </p>
           {preloadedRankingVideosQuery ? (
-            <VideoRanking
-              preloadedQuery={preloadedRankingVideosQuery}
-              loadQuery={loadRankingVideosQuery}
-              disposeQuery={disposeRankingVideosQuery}
-            />
+            <Suspense fallback={<RankingSkeleton />}>
+              <VideoRanking
+                preloadedQuery={preloadedRankingVideosQuery}
+                loadQuery={loadRankingVideosQuery}
+                disposeQuery={disposeRankingVideosQuery}
+              />
+            </Suspense>
           ) : (
             <RankingSkeleton />
           )}
