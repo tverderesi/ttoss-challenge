@@ -22,12 +22,14 @@ async function run() {
     await db.createCollection("users");
     await db.createCollection("videos");
     await db.collection("users").createIndex({ username: 1 }, { unique: true });
+    const videos = db.collection("videos");
+    await videos.insertMany([
+      { title: "Fixture lower", rating: 1000, url: "about:blank", src: "about:blank" },
+      { title: "Fixture higher", rating: 1020, url: "about:blank", src: "about:blank" },
+    ]);
     await admin.command({
       createRole: "fixture-app-collections",
-      privileges: ["users", "videos"].map(collection => ({
-        resource: { db: "test", collection },
-        actions: ["find", "insert", "update", "remove"],
-      })),
+      privileges: [{ resource: { db: "test", collection: "videos" }, actions: ["find"] }],
       roles: [],
     });
     await admin.command({
@@ -53,17 +55,39 @@ async function run() {
     }
     assert.equal(ready?.status, 200, "The compiled server must become ready with the scoped account");
     assert.deepEqual(await ready.json(), { status: "ready" });
-    const response = await fetch(base + "/graphql", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "{ videoCount }" }),
-      signal: AbortSignal.timeout(5000),
+    const capability = await fetch(base + "/capabilities", { signal: AbortSignal.timeout(5000) });
+    assert.equal(capability.status, 200);
+    assert.deepEqual(await capability.json(), { videoWritesEnabled: false });
+    const gql = async query => {
+      const response = await fetch(base + "/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query }),
+        signal: AbortSignal.timeout(5000),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    assert.deepEqual(await gql('{ videoCount videos(first: 2, sort: { field: "rating", order: "desc" }) { edges { node { title } } } }'), {
+      status: 200,
+      body: {
+        data: { videoCount: 2, videos: { edges: [
+          { node: { title: "Fixture higher" } },
+          { node: { title: "Fixture lower" } },
+        ] } },
+      },
     });
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { data: { videoCount: 0 } });
+    for (const [query, explanation] of [
+      ["{ users { id } }", /Cannot query field "users"/],
+      ["mutation { __typename }", /not configured to execute mutation/],
+    ]) {
+      const denied = await gql(query);
+      assert.ok([200, 400].includes(denied.status));
+      assert.equal(denied.body.data ?? null, null);
+      assert.match(denied.body.errors?.[0]?.message ?? "", explanation);
+    }
     assert.equal(await db.collection("users").countDocuments(), 0);
-    assert.equal(await db.collection("videos").countDocuments(), 0);
-    console.log("Compiled production startup, readiness, video reads, and absence of seeding verified with collection-only rules.");
+    assert.equal(await videos.countDocuments(), 2);
+    console.log("Compiled server verified: videos-only read role, rankings, denied account/write operations, and no seeding.");
   } finally {
     if (child && child.exitCode === null && !child.signalCode) {
       const exited = once(child, "exit");

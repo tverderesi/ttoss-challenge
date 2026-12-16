@@ -22,5 +22,12 @@ _Upcoming_
 - Supply the app’s dedicated MongoDB URI as the Render service’s `MONGO_URI` environment variable. Never commit that value. Use the intended existing database, not an empty replacement.
 - The repository pins a supported Node.js 22 LTS patch. If Render has an explicit `NODE_VERSION` override, make it match the pinned version before the new build.
 - Render supplies `PORT`. Configure the HTTP health check at `/healthz` after deploying this version. The server will only start listening after MongoDB connects and GraphQL initializes.
-- Production does not seed records or create collections/indexes on startup. Provision the required collections and confirm the users’ unique username index separately with the database owner. Runtime credentials should only be allowed to operate on the intended app collections.
+- Production does not seed records or create collections or indexes on startup. For browse-only recovery, the runtime identity needs only read access to the existing videos collection, never account access or write permissions. Configure that identity separately before attempting a hosted recovery.
 - To reset and reseed local development data, run development mode with `RESEED_DB=true` and a disposable local database. Production and tests ignore this flag.
+
+### Production access policy
+
+This production build exposes video browsing and rankings only. There is no
+authenticated server-side session in this version, so account operations,
+uploads, and voting are unavailable in production. The development/test
+schema retains local workflows, but no schema returns a password value.
