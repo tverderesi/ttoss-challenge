@@ -8,12 +8,14 @@ import { Skeleton } from "../ui/skeleton";
 
 export const VideoCard = ({
   video,
+  canVote,
   commit,
   videoData,
   loadQuery,
   loadRankedQuery,
 }: {
   video: any;
+  canVote: boolean;
   commit: any;
   videoData: any;
   loadQuery: any;
@@ -45,6 +47,7 @@ export const VideoCard = ({
           />
         </AspectRatio>
       </CardContent>
+      {canVote && (
       <CardFooter className="justify-center flex">
         <Button
           className="font-semibold"
@@ -69,6 +72,7 @@ export const VideoCard = ({
           🏁 Winner!
         </Button>
       </CardFooter>
+      )}
     </Card>
   );
 };
